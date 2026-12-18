@@ -38,7 +38,7 @@
 
 <div class="hero" id="top">
   <video id="hero-video" src="media/hero-loop.mp4" poster="img/hero-poster.jpg" width="1600" height="900" autoplay muted loop playsinline aria-label="Overhead video of the TurtleBot pushing the target block into the target cell"></video>
-  <p class="hero-caption">Final push from our December 9 L5 run, at 3&times; speed. The robot pushes the block into the target cell, backs up to see where it landed, and gives it one small top-up push. <button class="linklike" id="hero-toggle" type="button">Pause video</button></p>
+  <p class="hero-caption">Final push from our December 9 L5 run, sped up. The robot pushes the block into the target cell, backs up to see where it landed, and gives it one small top-up push. <button class="linklike" id="hero-toggle" type="button">Pause video</button></p>
   <div class="hero-text">
     <h1>A-Maze-ing TurtleBots</h1>
     <p class="lede">Our TurtleBot3 Burger has no gripper, so it solves a 4&times;4 cardboard maze by pushing alone. It finds ArUco-tagged cubes without being told where they are, plans its pushes with A*, and checks every push with its camera.</p>
@@ -377,7 +377,7 @@
   <p>Tuning also caught a constant half-pixel bias. We had aligned the grid to the 5 cm map by eye in RViz. RViz draws each occupancy-grid pixel from its corner origin (putting the cell center half a pixel inward), while AMCL rounds coordinates to the nearest index when looking up cells. Shifting our grid origin by &minus;2.5 cm in both <i>x</i> and <i>y</i> (west and south) cancelled the offset. Cartographer had also missed an interior wall segment and two shorter gaps, so we wrote a quick script to draw those missing pixels back into the map (<a href="#filled-map">repaired map</a>).</p>
 
   <h3>Cube detection and search</h3>
-  <p>For each tag detection, <code>mission_node.py</code> looks up where the camera was in <code>odom</code> when the image was taken and applies AMCL&rsquo;s latest <code>map</code>-to-<code>odom</code> transform. Readings are stamped with the desktop&rsquo;s clock when they arrive, so clock skew between the robot and the desktop can&rsquo;t make fresh sightings look stale. Each reading is then moved half a cube width straight back from the tag face to get the cube&rsquo;s center. Single frames are noisy at steep angles, so the robot pauses for a second, collects at least five detections, and uses their median.</p>
+  <p>For each tag detection, <code>mission_node.py</code> looks up where the camera was when the image was taken and converts the reading into the <code>map</code> frame using AMCL&rsquo;s latest estimate. Each reading is then moved half a cube width straight back from the tag face to get the cube&rsquo;s center. Single frames are noisy at steep angles, so the robot pauses for a second and takes the median of several detections.</p>
   <figure>
     <div class="diagram" tabindex="0" role="region" aria-label="Top view of converting a tag sighting to a cube center"><svg class="narrow" viewBox="0 0 640 230" role="img" aria-label="Top view of a 5.08 cm cube. The camera sees the ArUco tag on the near face; the box center lies 2.54 cm inward behind the tag along its negative z axis.">
       <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#fff"/></marker></defs>
@@ -415,7 +415,7 @@
 
   <h3 id="planner">Push planner (A*)</h3>
   <p>A* searches over the joint grid state of the robot and whichever cubes are present. Driving into an empty cell costs 1, and pushing a cube one cell costs 3 (only allowed when the cell behind it is open) because pushes are slow and introduce most of our error. The heuristic is 3 times the block&rsquo;s Manhattan distance to the target. Since every push costs 3 and moves the block one cell, it never overestimates the remaining cost, so it is admissible and guarantees a minimum-cost plan.</p>
-  <p>With only 14 to 29 reachable states across our four layouts, A* finishes in under a millisecond. On a board this small, Dijkstra&rsquo;s algorithm (zero heuristic) finds plans of the same cost. The heuristic saves at most four expansions on L3, and none on L5 since it ignores the walk to the exit once the block lands on the target. When a layout has no solution, both expand every reachable state. We didn&rsquo;t hard-code any layout-specific rules either. The same joint search clears the obstacle first in L3, proves L4 unsolvable before touching the cube, and plans the walk out the exit in L5.</p>
+  <p>Our layouts have fewer than 30 reachable states, so A* finishes in under a millisecond. On a board this small, Dijkstra&rsquo;s algorithm (A* with a zero heuristic) finds plans of the same cost with almost the same amount of work, and when a layout has no solution, both have to check every reachable state. We didn&rsquo;t hard-code any layout-specific rules either. The same joint search clears the obstacle first in L3, proves L4 unsolvable before touching the cube, and plans the walk out the exit in L5.</p>
 
   <figure class="wide player" id="player">
     <ul class="layouts" aria-label="Layout">
@@ -444,7 +444,7 @@
   <h3>Driving and pushing</h3>
   <p>Forward driving and pushing reuse the Lab 8 point-offset controller, keeping the control point 10 cm ahead of the wheel axle with a gain of 1.5 s<sup>&minus;1</sup>. Between pushes the robot drives at 0.15 m/s, then slows to 0.08 m/s while pushing. Each move starts from the latest AMCL pose and runs on wheel odometry alone after that, so small mid-move AMCL jumps don&rsquo;t make the robot swerve.</p>
   <p>Right before a push, the robot stops in the push cell to take one more look at the cube so both share the same AMCL pose offset. From there it steers along a line through the cube&rsquo;s measured center toward the next cell center, capping the tilt at 5&deg; off the corridor axis so an angled hit doesn&rsquo;t spin the cube. Main pushes aim 2 cm short of the target center (1 cm on top-up pushes), since we can always push a little more but can never pull a cube back.</p>
-  <p>We also had to guard turns and backups. Slowing in-place turns from 1.0 to 0.4 rad/s keeps the 5 Hz LiDAR from smearing scans across roughly 11&deg; per sweep, and each turn ends with a 0.5 s pause and a manual AMCL update request (<code>/request_nomotion_update</code>). If the resulting AMCL heading is still more than 8&deg; off, the robot nudges 6 cm away from the nearest wall and retries up to twice. When backing up after a push, it holds the corridor heading instead of its final push heading and stops if either the LiDAR or the known maze walls come within 12 cm of its rear edge.</p>
+  <p>We also had to guard turns and backups. Slowing in-place turns from 1.0 to 0.4 rad/s keeps the 5 Hz LiDAR from smearing scans, and each turn ends with a short pause and a manual AMCL update (<code>/request_nomotion_update</code>). If the heading is still more than 8&deg; off after that, the robot moves slightly away from the nearest wall and tries the turn again. When backing up after a push, it holds the corridor heading instead of its final push heading and stops if either the LiDAR or the known maze walls come within 12 cm of its rear edge.</p>
   <details class="more">
   <summary>Point-offset controller equations and saturation</summary>
   <p>Because a differential-drive robot is nonholonomic and can&rsquo;t slide directly sideways, we control a point <i>p</i> a distance <i>l</i> ahead of the wheel axle:</p>
@@ -476,11 +476,11 @@
     </svg></div>
     <figcaption>The control point <i>p</i> lies 10 cm ahead of the wheel axle and tracks <i>p<sub>d</sub></i> along the dashed reference path.</figcaption>
   </figure>
-  <p>In code, linear speed stays between 0.012 m/s (the TurtleBot rounds smaller commands to zero) and the lesser of 0.22 m/s or 1.5&times; the commanded speed, and angular speed caps at 1.0 rad/s. That exponential error decay holds whenever the commands stay unsaturated. This law also controls the point rather than the robot&rsquo;s heading. Moving forward, the robot aligns naturally behind the point, whereas in reverse that motion goes unstable, so we back up under heading control instead.</p>
+  <p>In code, we clamp the commands to what the TurtleBot can actually do (at most 0.22 m/s and 1.0 rad/s), so that exponential decay only holds while the commands stay inside those limits. This law also controls the point rather than the robot&rsquo;s heading. Moving forward, the robot aligns naturally behind the point, whereas in reverse that motion goes unstable, so we back up under heading control instead.</p>
   </details>
 
   <h3>Push verification</h3>
-  <p>After every push, the robot backs up until it can read the tag again, waits one second, and measures the cube. If it can&rsquo;t see a tag, it backs up another 10 cm (up to twice) and, if needed, turns toward the cell where the cube should be for a 2 s look before starting a new search. If the cube stopped more than 3 cm short along the push direction, the robot gives it up to two small top-up pushes, skipping them when the next planned push goes the same way anyway. This check ignores sideways error, so it can pass a cube that still misses our 5 cm goal. If the block stays twisted more than 15&deg; for two pushes in a row, the mission stops.</p>
+  <p>After every push, the robot backs up until it can read the tag again, waits one second, and measures the cube. If it can&rsquo;t see a tag, it backs up a bit more and looks toward the cell where the cube should be before starting a new search. If the cube stopped more than 3 cm short along the push direction, the robot gives it up to two small top-up pushes, skipping them when the next planned push goes the same way anyway. This check ignores sideways error, so it can pass a cube that still misses our 5 cm goal. If the block stays twisted more than 15&deg; for two pushes in a row, the mission stops.</p>
   <figure class="wide">
     <div class="diagram" tabindex="0" role="region" aria-label="Post-push verification flowchart"><svg viewBox="0 0 1000 300" role="img" aria-label="Flowchart of the check after each push. Push one cell, aiming 2 cm short; back up into the cell the cube just left; re-check the cube. If it is in the correct cell and at most 3 cm short along the push axis, plan the next push or finish. If it stopped more than 3 cm short, apply a small top-up push, at most twice, unless the next push goes the same way. If the cube is in the wrong cell or not detected, replan or search again.">
       <defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1a1c1e"/></marker></defs>
@@ -525,7 +525,7 @@
   </figure>
 
   <h3>Mission state machine</h3>
-  <p>A finite state machine runs the whole mission. After each checked push, it loops back to Plan (unless the block already finished on the target in a non-exit layout), reruns A* from the new measurements, and takes only the first push of that plan so a cube shoved into the wrong cell changes the plan right away. If a move times out, a turn wedges against a wall, or a non-push drive wanders into a cube&rsquo;s cell, the robot backs up and replans. After three faults like that, it gives up.</p>
+  <p>A finite state machine runs the whole mission. After each checked push, it loops back to Plan (unless the block already finished on the target in a non-exit layout), reruns A* from the new measurements, and takes only the first push of that plan so a cube shoved into the wrong cell changes the plan right away. If a move times out, a turn wedges against a wall, or a non-push drive wanders into a cube&rsquo;s cell, the robot backs up and replans. If that keeps happening, it gives up.</p>
   <figure class="wide">
     <div class="diagram" tabindex="0" role="region" aria-label="Mission state machine diagram"><svg viewBox="0 0 1000 425" role="img" aria-label="Mission state machine. Localize leads to Find Cubes, which loops with Move to Viewpoint until cubes are found, exits to Failed if not found, or continues to Plan. Plan leads to Drive to Push, Push, and Check. Check returns to Plan after a push, goes straight to Done when the block reaches the target with no exit required, or goes to Failed if lost or stuck. A timeout or blocked turn leads to Recover, which backs up and retries via Plan or exits to Failed. Plan also ends in Done, Unsolvable, or Leave then Done in L5.">
       <defs><marker id="ar5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1a1c1e"/></marker></defs>
@@ -653,20 +653,20 @@
   <p>Our last session ran from the evening of December 8 into the early morning of December 9. We changed the code between attempts and filmed eight of them:</p>
   <div class="table-wrap wide-table" id="attempts">
     <table class="stack">
-      <thead><tr><th scope="col">Time</th><th scope="col">Layout</th><th scope="col">Outcome</th></tr></thead>
+      <thead><tr><th scope="col">Attempt</th><th scope="col">Layout</th><th scope="col">Outcome</th></tr></thead>
       <tbody>
-        <tr><td>Dec 8, 7:18 pm</td><td data-label="Layout">L3</td><td data-label="Outcome">Hit a wall. A fast in-place turn knocked two maze panels loose, and we pushed them back by hand (<a href="#turn-fix">video</a>). The video stops before the block push, so we don&rsquo;t have the outcome.</td></tr>
-        <tr><td>Dec 8, 8:02 pm</td><td data-label="Layout">L3</td><td data-label="Outcome">With the slower turns, the robot turned in that same cell without touching the walls (<a href="#turn-fix">video</a>). The video stops before the first push.</td></tr>
-        <tr><td>Dec 8, 9:06 pm</td><td data-label="Layout">L1</td><td data-label="Outcome">False finish. An off-center push left the block rotated and short of the target cell, but the robot thought it was 6.5 cm from the center and reported done (<a href="#dec8-failures">video</a>).</td></tr>
-        <tr><td>Dec 8, 9:18 pm</td><td data-label="Layout">L1</td><td data-label="Outcome">Finished, with one top-up push (<a href="#l1-run">video</a>). We didn&rsquo;t measure the final offset.</td></tr>
-        <tr><td>Dec 8, 11:19 pm</td><td data-label="Layout">L5</td><td data-label="Outcome">Failed. The robot cleared the obstacle (<a href="#dec8-l5-clear">video</a>), but the block slid off its corner and into the corridor wall. Going back for it, the robot got pinned against that wall and stopped moving (<a href="#dec8-l5">video</a>).</td></tr>
-        <tr><td>Dec 8, 11:27 pm</td><td data-label="Layout">L5</td><td data-label="Outcome">Failed. The obstacle slid off the robot&rsquo;s corner during the fallback push, and the robot then pinned it against the north wall and got stuck.</td></tr>
-        <tr><td>Dec 8, 11:33 pm</td><td data-label="Layout">L5</td><td data-label="Outcome">Block delivered, but the run didn&rsquo;t finish. The first push slid the block off the robot&rsquo;s corner, and a second push got it into the target cell, about 5 cm east of center. The robot then lost track of the block and stopped in the dead-end west cells (<a href="#dec8-recovery">video</a>).</td></tr>
-        <tr><td>Dec 9, 1:01 am</td><td data-label="Layout">L5</td><td data-label="Outcome">Finished with the final code: one continuous 3 min 47 s run from start to exit, with one top-up push.</td></tr>
+        <tr><td data-label="Attempt">1</td><td data-label="Layout">L3</td><td data-label="Outcome">Hit a wall. A fast in-place turn knocked two maze panels loose, and we pushed them back by hand (<a href="#turn-fix">video</a>). The video stops before the block push, so we don&rsquo;t have the outcome.</td></tr>
+        <tr><td data-label="Attempt">2</td><td data-label="Layout">L3</td><td data-label="Outcome">With the slower turns, the robot turned in that same cell without touching the walls (<a href="#turn-fix">video</a>). The video stops before the first push.</td></tr>
+        <tr><td data-label="Attempt">3</td><td data-label="Layout">L1</td><td data-label="Outcome">False finish. An off-center push left the block rotated and short of the target cell, but the robot thought it was 6.5 cm from the center and reported done (<a href="#dec8-failures">video</a>).</td></tr>
+        <tr><td data-label="Attempt">4</td><td data-label="Layout">L1</td><td data-label="Outcome">Finished, with one top-up push (<a href="#l1-run">video</a>). We didn&rsquo;t measure the final offset.</td></tr>
+        <tr><td data-label="Attempt">5</td><td data-label="Layout">L5</td><td data-label="Outcome">Failed. The robot cleared the obstacle (<a href="#dec8-l5-clear">video</a>), but the block slid off its corner and into the corridor wall. Going back for it, the robot got pinned against that wall and stopped moving (<a href="#dec8-l5">video</a>).</td></tr>
+        <tr><td data-label="Attempt">6</td><td data-label="Layout">L5</td><td data-label="Outcome">Failed. The obstacle slid off the robot&rsquo;s corner during the fallback push, and the robot then pinned it against the north wall and got stuck.</td></tr>
+        <tr><td data-label="Attempt">7</td><td data-label="Layout">L5</td><td data-label="Outcome">Block delivered, but the run didn&rsquo;t finish. The first push slid the block off the robot&rsquo;s corner, and a second push got it into the target cell. The robot then lost track of the block and stopped in the dead-end west cells (<a href="#dec8-recovery">video</a>).</td></tr>
+        <tr><td data-label="Attempt">8</td><td data-label="Layout">L5</td><td data-label="Outcome">Finished with the final code: one continuous 3 min 47 s run from start to exit, with one top-up push.</td></tr>
       </tbody>
     </table>
   </div>
-  <p>Two of the eight attempts finished correctly, two videos stop before the outcome, and the other four failed or finished falsely. We changed the layout and code between attempts, so this isn&rsquo;t a success rate for the final code. The most common problem was off-center contact: in five attempts, a push caught a cube on the robot&rsquo;s front corner and spun it or slid it off sideways. The same thing happened in the successful 9:18 pm run, but there the cube straightened out during the push.</p>
+  <p>Two of the eight attempts finished. We changed the layout and code between attempts, so this isn&rsquo;t a success rate for the final code. Most of the failures came from pushes that caught a cube on the robot&rsquo;s front corner and spun it or slid it off sideways.</p>
   <p>We didn&rsquo;t measure the December 9 L5 block with a ruler, but in the overhead frame below it sits inside the target cell about 9 cm right of center, outside our 5 cm goal. The post-push check ignores sideways error, so the robot still called the run done.</p>
 
   <figure class="wide">
@@ -679,13 +679,13 @@
   </figure>
   <figure class="wide" id="l1-run">
     <video src="media/l1-full.mp4" poster="img/l1-full-poster.jpg" width="1280" height="720" controls preload="none" playsinline muted></video>
-    <figcaption>The 9:18 pm L1 run on December 8, with the search sped up and the first push at real time. The cube catches on the robot&rsquo;s corner and turns before it squares up and slides in. The robot then backs up, checks the tag, and makes one top-up push.</figcaption>
+    <figcaption>Our successful L1 run (attempt 4), with the search sped up. The robot pushes the block in, backs up to check it, and gives it one small top-up push.</figcaption>
   </figure>
   <details class="more">
   <summary>The same L1 push in RViz (synchronized)</summary>
   <figure class="wide" id="l1-rviz">
     <video src="media/l1-rviz-sync.mp4" poster="img/l1-rviz-sync-poster.jpg" width="1640" height="720" controls preload="none" playsinline muted></video>
-    <figcaption>The overhead camera (left) next to a phone video of the lab monitor (right), synced. The main push and most of the backup play at 2&times; speed, and the top-up push at real time. In RViz, the robot&rsquo;s axes move into the green target cell, back out, and go in again for the top-up push. The camera image in the lower-left corner goes dark during the top-up push because the cube sits right in front of the lens. During the main push the cube rode on the robot&rsquo;s corner, out of the camera&rsquo;s view.</figcaption>
+    <figcaption>The same L1 push from overhead, next to a phone video of RViz on the lab monitor.</figcaption>
   </figure>
   </details>
   <details class="more">
@@ -715,22 +715,22 @@
   <summary>Push recovery and obstacle clearing from December 8 (videos)</summary>
   <figure class="wide" id="dec8-recovery">
     <video src="media/dec8-l5-recovery.mp4" poster="img/dec8-l5-recovery-poster.jpg" width="1280" height="720" controls preload="none" playsinline muted></video>
-    <figcaption>L5 at 11:33 pm, north up, at real time through the second push and 4&times; speed after. The first push catches the block on the robot&rsquo;s corner, and it slides east off the strip. The robot backs up, measures the block where it actually stopped, and a second push gets it into the target cell, about 5 cm east of center. After that the robot loses track of the block and drives into the dead-end west cells, so the run never finished.</figcaption>
+    <figcaption>Attempt 7 (L5). The first push slides the block off the robot&rsquo;s corner, so the robot re-measures it and a second push gets it into the target cell. After that it lost track of the block, so the run never finished.</figcaption>
   </figure>
   <figure class="wide" id="dec8-l5-clear">
     <video src="media/dec8-l5-clear.mp4" poster="img/dec8-l5-clear-poster.jpg" width="1280" height="720" controls preload="none" playsinline muted></video>
-    <figcaption>L5 at 11:19 pm, the first 1 min 51 s at 4&times; speed, filmed from the east side (north is to the right). After searching the south and east cells, part of the time with its front resting on a short wall, the robot moves into the middle corridor and pushes the obstacle north and out of the way. The rest of this run is under failed attempts below.</figcaption>
+    <figcaption>Attempt 5 (L5), sped up. The robot searches, then pushes the obstacle out of the middle corridor. The rest of this attempt is under failed attempts below.</figcaption>
   </figure>
   </details>
   <details class="more">
   <summary>Failed attempts from December 8 (videos)</summary>
   <figure class="wide" id="dec8-failures">
     <video src="media/dec8-l1-false-done.mp4" poster="img/dec8-l1-false-done-poster.jpg" width="540" height="960" controls preload="none" playsinline muted style="max-width:360px"></video>
-    <figcaption>L1 at 9:06 pm, 2&times; speed, north up. The push catches the block on the robot&rsquo;s front-left corner, and the block turns and drifts sideways, stopping about half a cell along and still outside the target cell. The robot thought the block was 6.5 cm from the center and reported done. The mission log shows &ldquo;odometry stopped updating&rdquo; warnings right before the push and right after the backup, which may explain the bad estimate.</figcaption>
+    <figcaption>Attempt 3 (L1), sped up. The push hits the block off center and it stops short of the target cell, but the robot thought it was close enough and reported done.</figcaption>
   </figure>
   <figure class="wide" id="dec8-l5">
     <video src="media/dec8-l5-wall.mp4" poster="img/dec8-l5-wall-poster.jpg" width="1280" height="720" controls preload="none" playsinline muted></video>
-    <figcaption>L5 at 11:19 pm, real time, filmed from the east side. The block slides off the robot&rsquo;s corner and ends up against the corridor wall. Going back for it, the robot gets pinned against that wall, turns about 135&deg; in place, and stops.</figcaption>
+    <figcaption>Attempt 5 (L5), continued. The block slides off the robot&rsquo;s corner into the corridor wall, and the robot gets stuck against that wall going back for it.</figcaption>
   </figure>
   </details>
 
@@ -847,7 +847,7 @@
         <tr><td>No cube positions given</td><td><span class="status status-partial">Partial</span></td><td>The robot found both cubes on its own in L5, though in the placement sweep above the search stopped short on 33 of 64 layouts.</td></tr>
         <tr><td>No collisions</td><td><span class="status status-missed">Missed</span></td><td>The robot reversed into an unmapped wall on December 5 (before we repaired the map) and wedged into a wall corner on December 7 (before we retuned AMCL). On December 8, a fast turn knocked two wall panels loose before we slowed the turns, and later that night turns still sometimes clipped walls. In one L5 attempt, the robot got pinned against a corridor wall going back for the block. The L5 fallback push also bends our own rule, since it shoves the obstacle into a cell the robot hasn&rsquo;t seen.</td></tr>
         <tr><td>Detect unsolvable layouts</td><td><span class="status status-partial">Partial</span></td><td>Not tested on the real robot. In simulation, L4 passed 10 of 10 runs through 2&times; noise, and the placement sweep caught 23 of 49 unsolvable cases before the search gave up.</td></tr>
-        <tr><td>Recover from push errors</td><td><span class="status status-partial">Partial</span></td><td>The robot caught and topped up a short push in the finished L1 and L5 runs, and in the <a href="#dec8-recovery">11:33 pm attempt</a> on December 8 a second push delivered the block after the first one slid it off the robot. It missed one short push (9:06 pm, December 8) because its estimate of the block was wrong. In simulation, baseline runs averaged about one top-up or replan each, and all of them passed.</td></tr>
+        <tr><td>Recover from push errors</td><td><span class="status status-partial">Partial</span></td><td>The robot caught and topped up a short push in the finished L1 and L5 runs, and in <a href="#dec8-recovery">attempt 7</a> a second push delivered the block after the first one slid it off the robot. It missed one short push (attempt 3) because its estimate of the block was wrong. In simulation, baseline runs averaged about one top-up or replan each, and all of them passed.</td></tr>
         <tr><td>Testable without the robot</td><td><span class="status status-met">Met</span></td><td>The same Python mission code runs on the robot, in simulation, and in our automated test suite.</td></tr>
         <tr><td>Tested on hardware</td><td><span class="status status-partial">Partial</span></td><td>We recorded eight attempts across L1, L3, and L5 in the final session (two finished correctly) and the two-cube test on December 7, plus an unrecorded L3 run on December 5. Robot time ran out before we could run five measured trials per layout.</td></tr>
       </tbody>
@@ -855,20 +855,20 @@
   </div>
 
   <h3>Difficulties and fixes</h3>
-  <p id="difficulties">The bugs that really mattered only showed up once we put the robot inside the cardboard maze. In our first full session on December 5 (L3), the robot reversed straight into an interior wall Cartographer had missed, spun full circles at every stop, and spun a cube when it hit off center. It also overshot its first move into cell (3, 0), probably because AMCL dropped our initial pose while it was still starting up. After that run, we painted the missing wall pixels back into the map, added the 12 cm rear stop (checking both the LiDAR and the maze walls), cut search scans to useful 30&deg; directions, added the pre-push cube check and 5&deg; tilt cap, and made the mission node keep republishing <code>/initialpose</code> every 0.5 s until AMCL comes within 10 cm and 10&deg; of the start pose.</p>
+  <p id="difficulties">The bugs that really mattered only showed up once we put the robot inside the cardboard maze. In our first full session on December 5 (L3), the robot reversed straight into an interior wall Cartographer had missed, spun full circles at every stop, and spun a cube when it hit off center. It also overshot its first move into cell (3, 0), probably because AMCL dropped our initial pose while it was still starting up. After that run, we painted the missing wall pixels back into the map, added the 12 cm rear stop (checking both the LiDAR and the maze walls), cut search scans to useful 30&deg; directions, added the pre-push cube check and 5&deg; tilt cap, and made the mission node keep republishing <code>/initialpose</code> until AMCL actually accepts the start pose.</p>
   <figure id="filled-map">
     <img src="img/map-filled.png" alt="Occupancy grid of the maze. Black pixels are walls from the Cartographer scan; red pixels are missing wall segments drawn back in from our maze layout." width="800" height="800" loading="lazy" style="max-width:420px;image-rendering:pixelated">
     <figcaption>The repaired map. Black pixels come from the December 5 Cartographer scan; red pixels mark the interior wall segment and two shorter gaps we filled back in.</figcaption>
   </figure>
-  <p>On December 7, the robot kept stopping in cell corners while RViz insisted it was centered. That led us to retune AMCL offline, shift the grid by the &minus;2.5 cm half-pixel offset, slow turns from 1.0 to 0.4 rad/s, and pause 0.5 s after each turn with <code>/request_nomotion_update</code> (both the missing-wall collision and smeared scans during fast turns were Lab 4 lessons coming back to bite us). We slowed the turns around 8 pm on December 8, and two L3 runs that evening show the difference in the same cell. At 7:18 pm, a fast turn swung the robot&rsquo;s rear into a wall junction, while at 8:02 pm, with the slower turns, it turned there without contact. That&rsquo;s only one run on each side of the change, so it&rsquo;s an example rather than proof. Later in the session, turns still sometimes clipped a wall and stalled 17&deg; to 56&deg; short of the target heading, and the robot drifted toward a side wall when it backed up after an angled push. We added an 8&deg; post-turn heading check with a retry, which catches stalled turns, and locked post-push backups to the corridor heading, which prevents the drift. In two L5 attempts, the robot also scraped the cardboard and lost track of where it was.</p>
+  <p>On December 7, the robot kept stopping in cell corners while RViz insisted it was centered. That led us to retune AMCL offline, shift the grid by the &minus;2.5 cm half-pixel offset, slow turns from 1.0 to 0.4 rad/s, and pause after each turn with <code>/request_nomotion_update</code> (both the missing-wall collision and smeared scans during fast turns were Lab 4 lessons coming back to bite us). We slowed the turns between attempts 1 and 2 on December 8, and those two L3 runs show the difference in the same spot: the fast turn hit a wall, and the slower one didn&rsquo;t. That&rsquo;s only one run on each side of the change, so it&rsquo;s an example rather than proof. Later in the session, turns still sometimes clipped a wall and stopped short of the target heading, and the robot drifted toward a side wall when it backed up after an angled push. We added an 8&deg; post-turn heading check with a retry, which catches stalled turns, and locked post-push backups to the corridor heading, which prevents the drift. In two L5 attempts, the robot also scraped the cardboard and lost track of where it was.</p>
   <details class="more">
   <summary>Turning in the same cell before and after we slowed the turns (December 8 videos)</summary>
   <figure class="wide" id="turn-fix">
     <div class="pair">
-      <div><video src="media/dec8-turn-before.mp4" poster="img/dec8-turn-before-poster.jpg" width="720" height="720" controls preload="none" playsinline muted></video><p>7:18 pm, real time. A fast turn swings the robot&rsquo;s rear into the wall junction south of it, and both panels shift.</p></div>
-      <div><video src="media/dec8-turn-after.mp4" poster="img/dec8-turn-after-poster.jpg" width="720" height="720" controls preload="none" playsinline muted></video><p>8:02 pm, real time. With turns slowed to 0.4 rad/s, the robot turns in the same cell without touching the walls.</p></div>
+      <div><video src="media/dec8-turn-before.mp4" poster="img/dec8-turn-before-poster.jpg" width="720" height="720" controls preload="none" playsinline muted></video><p>Before: a fast turn hits the wall and shifts the panels.</p></div>
+      <div><video src="media/dec8-turn-after.mp4" poster="img/dec8-turn-after-poster.jpg" width="720" height="720" controls preload="none" playsinline muted></video><p>After: with slower turns, the robot turns in the same spot without touching the walls.</p></div>
     </div>
-    <figcaption>Both runs used layout L3 with the same start and search route. Both views are rotated so north is up.</figcaption>
+    <figcaption>Attempts 1 and 2, both layout L3.</figcaption>
   </figure>
   </details>
 
@@ -876,7 +876,7 @@
   <ul>
     <li>We never measured the actual camera mount and kept the Lab 4 placeholder transform. Re-checking right before each push and using top-up pushes hide most of that error, though not all of it.</li>
     <li>The fallback obstacle push is tied to the exit flag (L5 only), since the robot can&rsquo;t check ahead of time whether the hidden block is sitting right behind the obstacle.</li>
-    <li>The completion check trusts the robot&rsquo;s own estimate of the block and ignores sideways error (logging only a ruler reminder past 5 cm). That&rsquo;s how the December 9 run passed while off center, and how the 9:06 pm L1 attempt on December 8 reported done with the block still outside the target cell (<a href="#dec8-failures">video</a>).</li>
+    <li>The completion check trusts the robot&rsquo;s own estimate of the block and ignores sideways error (logging only a ruler reminder past 5 cm). That&rsquo;s how the December 9 run passed while off center, and how L1 attempt 3 reported done with the block still outside the target cell (<a href="#dec8-failures">video</a>).</li>
     <li>We lined up our grid with the Cartographer map by eye instead of measuring the walls with a tape measure.</li>
     <li>Refusing to drive into unobserved cells keeps the robot from hitting hidden cubes, at the cost of all 33 failures in the west-half placement sweep.</li>
   </ul>
@@ -887,7 +887,7 @@
     <li>Check total distance to the target center (including sideways error) before finishing, and tighten push alignment to stay within 5 cm.</li>
     <li>Measure the camera mount and tilt the lens down so tags still read closer up.</li>
     <li>Pick better viewpoints and add a safe way to inspect unseen cells so the search handles arbitrary placements.</li>
-    <li>Try a larger maze with wider corridors. In this one, corridors are narrow enough that A* picks the same plan for any push cost from 1 to 5.</li>
+    <li>Try a larger maze with wider corridors, where the planner has real choices to make. In this one, the corridors are so narrow that changing the push cost doesn&rsquo;t change the plan.</li>
   </ul>
 </section>
 
@@ -970,7 +970,7 @@
     <li><a href="media/uncut-l5-overhead.mp4">Uncut L5 overhead video</a></li>
     <li><a href="media/uncut-l5-rviz.mp4">Lab monitor during the L5 run</a></li>
     <li><a href="media/wallhit-1207.mp4">December 7 two-cube test</a> and <a href="media/l1-full.mp4">complete L1 run</a></li>
-    <li>December 8 clips: <a href="media/dec8-turn-before.mp4">fast turn</a> and <a href="media/dec8-turn-after.mp4">slowed turn</a>, <a href="media/dec8-l1-false-done.mp4">L1 false completion</a>, <a href="media/l1-rviz-sync.mp4">L1 run with RViz</a>, L5 at 11:19 pm (<a href="media/dec8-l5-clear.mp4">obstacle cleared</a> and <a href="media/dec8-l5-wall.mp4">wall contact</a>), and <a href="media/dec8-l5-recovery.mp4">L5 push recovery at 11:33 pm</a></li>
+    <li>December 8 clips: <a href="media/dec8-turn-before.mp4">fast turn</a> and <a href="media/dec8-turn-after.mp4">slowed turn</a>, <a href="media/dec8-l1-false-done.mp4">L1 false finish</a>, <a href="media/l1-rviz-sync.mp4">L1 run with RViz</a>, an L5 attempt (<a href="media/dec8-l5-clear.mp4">obstacle cleared</a> and <a href="media/dec8-l5-wall.mp4">wall contact</a>), and <a href="media/dec8-l5-recovery.mp4">L5 push recovery</a></li>
     <li>Simulator runs: <a href="media/sim-L1.mp4">L1</a>, <a href="media/sim-L3.mp4">L3</a>, <a href="media/sim-L4.mp4">L4</a>, and <a href="media/sim-L5.mp4">L5</a></li>
     <li><a href="https://docs.google.com/presentation/d/1WVkJAGH2-Vx5oWyAOa0n5V1164b8OEdyVz1Oxuh6u50/edit?usp=sharing">Final presentation slides</a> (Google Slides)</li>
   </ul>
