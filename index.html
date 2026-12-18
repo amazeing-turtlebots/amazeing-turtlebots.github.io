@@ -858,11 +858,14 @@
     </div>
     <div class="member">
       <div class="member-head">
-        <span class="headshot initials" aria-hidden="true">AG</span>
-        <h3>Anchita Ganesh</h3>
+        <img class="headshot" src="img/team-anchita.jpg" alt="Anchita Ganesh" width="88" height="88" loading="lazy">
+        <div>
+          <h3>Anchita Ganesh</h3>
+          <p class="member-meta">Bioengineering · <a href="https://github.com/anchita-ganesh">GitHub</a></p>
+        </div>
       </div>
-      <p><span class="todo">[Bio]</span></p>
-      <p><span class="todo">[Contributions]</span></p>
+      <p>Hey everyone! I'm Anchita, a bioengineering major interested in surgical robots and soft robotics for biotech. I also like to bake and read!</p>
+      <p><strong>Contributions:</strong> I worked on iterative testing of our code and on tuning parameters in simulation to solve the issues we encountered and achieve successful runs.</p>
     </div>
     <div class="member">
       <div class="member-head">
@@ -881,7 +884,7 @@
 <section id="materials">
   <h2>Additional materials</h2>
   <h3>Code</h3>
-  <p><span class="todo">[Link to the public code repository, once we decide which one.]</span> Our ROS 2 package lives in <code>src/maze_pusher/</code> and includes two launch files: <code>launch/robot.launch.py</code> for hardware and <code>launch/sim.launch.py</code> for ROS simulation. To run a mission, start <code>robot.launch.py</code> and then run <code>ros2 run maze_pusher mission --ros-args -p layout:=L5</code>. Rather than writing a custom URDF, we specify the camera&rsquo;s pose using a static transform in the launch file.</p>
+  <p>All of our code is on GitHub: <a href="https://github.com/neha-gopal/106a-final-project">neha-gopal/106a-final-project</a>. Our ROS 2 package lives in <code>src/maze_pusher/</code> and includes two launch files: <code>launch/robot.launch.py</code> for hardware and <code>launch/sim.launch.py</code> for ROS simulation. To run a mission, start <code>robot.launch.py</code> and then run <code>ros2 run maze_pusher mission --ros-args -p layout:=L5</code>. Rather than writing a custom URDF, we specify the camera&rsquo;s pose using a static transform in the launch file.</p>
   <p>Core modules we wrote:</p>
   <ul>
     <li><code>planner.py</code>: A* push planner</li>
