@@ -222,6 +222,11 @@ th.num { text-align: right; }
 @media (max-width: 720px) { .team { grid-template-columns: 1fr; } }
 .team h3 { margin-top: 0; }
 .team p { font-size: 1.0625rem; }
+.member-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
+.member-head h3 { margin: 0; }
+.headshot { flex: none; width: 88px; height: 88px; border-radius: 50%; object-fit: cover; background: var(--rule); }
+.headshot.initials { display: grid; place-items: center; font: 600 1.25rem/1 var(--display); color: var(--graphite); }
+.team .member-meta { margin: 0.2rem 0 0; font: 400 0.9375rem/1.4 var(--display); color: var(--graphite); }
 
 footer { border-top: 1px solid var(--rule); margin-top: 5rem; }
 footer p { max-width: var(--wide); margin: 0 auto; padding: 1.5rem 1.25rem 3rem; font: 400 0.875rem/1.5 var(--display); color: var(--graphite); }
