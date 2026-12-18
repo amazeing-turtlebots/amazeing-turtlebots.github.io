@@ -55,6 +55,10 @@
   <h3>Project goal</h3>
   <p>Our goal was to use a stock TurtleBot3 Burger, with no gripper or custom attachments, to push a small cube (the <strong>block</strong>) onto a target cell in a 4&times;4 cardboard maze with 16-inch (~41 cm) cells. Because the robot can only push, any cube pushed past its target or into a corner cannot be pulled back.</p>
   <p>At the start of a run, the robot knows only the maze walls, its start pose, the target cell, and the exit; it has no prior knowledge of where the cubes sit. Harder layouts add a second cube (the <strong>obstacle</strong>) that blocks a corridor or conceals the block behind it. In L5, the robot must also exit through the north gap once the block is delivered. If no push sequence can reach the target, the robot stops and reports the layout unsolvable without touching either cube.</p>
+  <figure>
+    <img src="img/sketch-l5-maze.png" alt="Hand-drawn sketch of layout L5 showing the start, the target cell, the block, the obstacle, and the exit." width="270" height="281" loading="lazy" style="max-width:270px">
+    <figcaption>Layout L5: the obstacle sits in the central corridor ahead of the block, and after delivering the block to the green target cell, the robot exits through the north gap.</figcaption>
+  </figure>
 
   <h3>Why this problem is interesting</h3>
   <p>The task behaves like physical Sokoban without full visibility of the board. Because pushes are irreversible, a single poor push can trap a cube permanently, so the planner must search over the joint state of the robot and both cubes rather than planning robot paths alone.</p>
@@ -357,30 +361,8 @@
   <h3>Cube detection and search</h3>
   <p>For each tag detection, our node looks up the camera&rsquo;s pose at the image timestamp and transforms the reading into the <code>map</code> frame using AMCL&rsquo;s latest estimate. Each reading is shifted inward by half a cube width along the tag&rsquo;s inward normal to locate the cube center. Because single frames are noisy at oblique angles, the robot pauses for one second and takes the median of several detections.</p>
   <figure>
-    <div class="diagram" tabindex="0" role="region" aria-label="Top view of converting a tag sighting to a cube center"><svg class="narrow" viewBox="0 0 640 230" role="img" aria-label="Top view of a cube. The camera sees the tag on the near face, and the cube's center is half a cube width behind it.">
-      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#fff"/></marker></defs>
-      <g font-family="var(--plain)" font-size="15" fill="#1a1c1e">
-        <rect x="40" y="95" width="14" height="40" fill="#1a1c1e"/>
-        <rect x="54" y="107" width="6" height="16" fill="#1a1c1e"/>
-        <text x="50" y="160" text-anchor="middle">Camera</text>
-        <line x1="62" y1="115" x2="348" y2="115" stroke="#9aa0a6" stroke-width="1.5" stroke-dasharray="5 6"/>
-        <rect x="360" y="45" width="140" height="140" fill="#3d3d3d"/>
-        <rect x="352" y="75" width="10" height="80" fill="#fff" stroke="#1a1c1e" stroke-width="2"/>
-        <line x1="364" y1="115" x2="421" y2="115" stroke="#fff" stroke-width="2.5" marker-end="url(#ar2)"/>
-        <circle cx="430" cy="115" r="6" fill="#fff"/>
-        <text x="393" y="104" font-size="14" fill="#fff" text-anchor="middle">1 in</text>
-        <line x1="357" y1="37" x2="357" y2="73" stroke="#1a1c1e" stroke-width="1"/>
-        <text x="357" y="29" text-anchor="middle">Tag on Near Face</text>
-        <text x="515" y="120">Cube Center</text>
-        <g stroke="#1a1c1e" stroke-width="1">
-          <line x1="360" y1="189" x2="360" y2="209"/>
-          <line x1="500" y1="189" x2="500" y2="209"/>
-          <line x1="360" y1="204" x2="500" y2="204"/>
-        </g>
-        <text x="430" y="223" font-size="14" text-anchor="middle">2 in</text>
-      </g>
-    </svg></div>
-    <figcaption>Top view of a cube. The camera only sees the tag on the near face.</figcaption>
+    <img src="img/sketch-cube-top.png" alt="Hand-drawn top-down view of the camera looking at the ArUco tag on one face of a cube, with the cube's center marked half a cube width (2.54 cm) behind the tag." width="457" height="367" loading="lazy" style="max-width:457px">
+    <figcaption>Top-down sketch of a cube detection: the ArUco node recovers the tag&rsquo;s range from its known size via Perspective-n-Point (PnP), and shifting half a cube width (2.54 cm) behind the tag locates the cube center.</figcaption>
   </figure>
   <details class="more">
   <summary>Averaging cube orientation modulo 90&deg;</summary>
@@ -394,6 +376,11 @@
   <h3 id="planner">Push planner (A*)</h3>
   <p>A* searches over the joint grid state of the robot and whichever cubes are present. Driving into an empty cell costs 1, whereas pushing a cube one cell costs 3 because pushes are slow and introduce most of our error; a push is permitted only when the cell beyond the cube is open. The heuristic is 3 times the block&rsquo;s Manhattan distance to the target. Because each push moves the block at most one cell at a cost of 3, this heuristic never overestimates the remaining cost, making it admissible and guaranteeing a minimum-cost plan.</p>
   <p>With so few reachable states, A* finishes nearly instantaneously. Because all step costs are nonnegative, plain Dijkstra (A* with a zero heuristic) produces plans of the same optimal cost; on a maze this small, the heuristic simply saves a few node expansions. The same joint search clears the obstacle first in L3, proves L4 unsolvable before touching the block, and routes the robot out the exit in L5.</p>
+
+  <figure>
+    <img src="img/sketch-astar-plan.png" alt="Hand-drawn sketch of the L5 plan: the robot pushes the obstacle north (push 1), pushes the block south onto the target (push 2), then follows a dashed path out the exit. A smaller sketch of L4 shows the block stuck in the corner next to the target, labeled unsolvable." width="737" height="510" loading="lazy">
+    <figcaption>Sketch of the L5 push sequence (left) and the unsolvable L4 layout (right). In L5, the robot clears the obstacle north (Push 1), pushes the block south onto the target (Push 2), and exits north. In L4, the block sits in a corner with no open cell behind it to push from.</figcaption>
+  </figure>
 
   <figure class="wide player" id="player">
     <ul class="layouts" aria-label="Layout">
@@ -422,6 +409,10 @@
   <h3>Driving and pushing</h3>
   <p>Forward driving and pushing reuse the Lab 8 point-offset controller, steering a reference point 10 cm ahead of the wheel axle at a slower speed during pushes. Each move initializes from the latest AMCL pose and runs on wheel odometry alone thereafter, preventing mid-move AMCL jumps from making the robot swerve.</p>
   <p>Right before a push, the robot pauses to re-measure the cube at close range. It then steers along a line through the cube&rsquo;s center toward the next cell, capping the approach angle at 5&deg; off the corridor axis so an off-center contact does not spin the cube. Pushes aim 2 cm short of the target center, since a short push can be corrected while an overshoot cannot.</p>
+  <figure>
+    <img src="img/sketch-point-offset.png" alt="Hand-drawn sketch of a push: the robot steers a point p, 10 cm ahead of its wheels, toward a target point p_d, with the error p_d minus p drawn as an arrow. The target point moves along the push line at 8 cm/s, and the push stops 2 cm short of the cell center." width="901" height="754" loading="lazy">
+    <figcaption>Sketch of a push with the point-offset controller. The robot steers the point <i>p</i>, 10 cm ahead of the wheel axle, toward a reference point <i>p<sub>d</sub></i> that advances along the push line at 8 cm/s until the block reaches 2 cm short of the cell center.</figcaption>
+  </figure>
   <p>Turns and backups required extra safeguards. Slowing in-place turns from 1.0 to 0.4 rad/s keeps the LiDAR scans from smearing, and a short pause after each turn lets AMCL update cleanly. If the robot&rsquo;s heading is still off after a turn, it steps slightly away from the nearest wall and retries. When backing up after a push, it holds the corridor heading and stops if anything comes within 12 cm of its rear.</p>
   <details class="more">
   <summary>Point-offset controller equations and saturation</summary>
@@ -429,31 +420,6 @@
   <math display="block"><mi>p</mi><mo>=</mo><mrow><mo stretchy="true" symmetric="true">[</mo><mtable><mtr><mtd><mi>x</mi><mo>+</mo><mi>l</mi><mi>cos</mi><mo>&#x2061;</mo><mi>&theta;</mi></mtd></mtr><mtr><mtd><mi>y</mi><mo>+</mo><mi>l</mi><mi>sin</mi><mo>&#x2061;</mo><mi>&theta;</mi></mtd></mtr></mtable><mo stretchy="true" symmetric="true">]</mo></mrow><mo>,</mo><mspace width="1.2em"/><mover><mi>p</mi><mo>&#x02D9;</mo></mover><mo>=</mo><mi>A</mi><mo>(</mo><mi>&theta;</mi><mo>)</mo><mrow><mo stretchy="true" symmetric="true">[</mo><mtable><mtr><mtd><mi>v</mi></mtd></mtr><mtr><mtd><mi>&omega;</mi></mtd></mtr></mtable><mo stretchy="true" symmetric="true">]</mo></mrow><mo>,</mo><mspace width="1.2em"/><mi>A</mi><mo>(</mo><mi>&theta;</mi><mo>)</mo><mo>=</mo><mrow><mo stretchy="true" symmetric="true">[</mo><mtable><mtr><mtd><mi>cos</mi><mo>&#x2061;</mo><mi>&theta;</mi></mtd><mtd><mo>&minus;</mo><mi>l</mi><mi>sin</mi><mo>&#x2061;</mo><mi>&theta;</mi></mtd></mtr><mtr><mtd><mi>sin</mi><mo>&#x2061;</mo><mi>&theta;</mi></mtd><mtd><mi>l</mi><mi>cos</mi><mo>&#x2061;</mo><mi>&theta;</mi></mtd></mtr></mtable><mo stretchy="true" symmetric="true">]</mo></mrow></math>
   <p>With gain <i>k</i> and tracking error <i>e</i> = <i>p<sub>d</sub></i> &minus; <i>p</i>, we drive <i>p</i> toward a reference point <i>p<sub>d</sub></i> that moves along the path:</p>
   <math display="block"><mrow><mo stretchy="true" symmetric="true">[</mo><mtable><mtr><mtd><mi>v</mi></mtd></mtr><mtr><mtd><mi>&omega;</mi></mtd></mtr></mtable><mo stretchy="true" symmetric="true">]</mo></mrow><mo>=</mo><mi>A</mi><msup><mrow><mo>(</mo><mi>&theta;</mi><mo>)</mo></mrow><mrow><mo>&minus;</mo><mn>1</mn></mrow></msup><mrow><mo>(</mo><msub><mover><mi>p</mi><mo>&#x02D9;</mo></mover><mi>d</mi></msub><mo>+</mo><mi>k</mi><mo>(</mo><msub><mi>p</mi><mi>d</mi></msub><mo>&minus;</mo><mi>p</mi><mo>)</mo><mo>)</mo></mrow><mspace width="1em"/><mo>&rArr;</mo><mspace width="1em"/><mover><mi>e</mi><mo>&#x02D9;</mo></mover><mo>=</mo><mo>&minus;</mo><mi>k</mi><mi>e</mi><mo>,</mo><mspace width="0.8em"/><mi>e</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mi>e</mi><mo>(</mo><mn>0</mn><mo>)</mo><msup><mi>e</mi><mrow><mo>&minus;</mo><mi>k</mi><mi>t</mi></mrow></msup></math>
-  <figure>
-    <div class="diagram" tabindex="0" role="region" aria-label="Point-offset steering diagram"><svg class="narrow" viewBox="0 0 640 250" role="img" aria-label="Top view of the robot. Point p lies l = 10 cm ahead of the wheel axle (base_link). The controller drives p toward desired point p_d sliding along the dashed reference path, reducing error e.">
-      <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1a1c1e"/></marker></defs>
-      <g font-family="var(--plain)" fill="#1a1c1e">
-        <line x1="20" y1="185" x2="620" y2="118" stroke="#9aa0a6" stroke-width="1.5" stroke-dasharray="6 6"/>
-        <g transform="translate(200 150) rotate(-18)">
-          <rect x="-22" y="-70" width="44" height="14" fill="#3d3d3d"/>
-          <rect x="-22" y="56" width="44" height="14" fill="#3d3d3d"/>
-          <circle r="62" fill="#fff" stroke="#1a1c1e" stroke-width="2"/>
-          <circle r="5" fill="#fff" stroke="#1a1c1e" stroke-width="2"/>
-          <line x1="5" y1="0" x2="144" y2="0" stroke="#1a1c1e" stroke-width="1.2"/>
-          <circle cx="150" cy="0" r="6" fill="#1a1c1e"/>
-          <text x="104" y="-8" font-size="15" text-anchor="middle"><tspan font-style="italic">l</tspan> = 10 cm</text>
-        </g>
-        <line x1="178" y1="221" x2="197" y2="156" stroke="#1a1c1e" stroke-width="1"/>
-        <text x="150" y="238" font-size="15">Wheel Axle</text>
-        <text x="352" y="88" font-size="17" font-style="italic">p</text>
-        <circle cx="470" cy="135" r="7" fill="none" stroke="#1a1c1e" stroke-width="2"/>
-        <text x="478" y="122" font-size="17" font-style="italic">p<tspan font-size="12" dy="4">d</tspan></text>
-        <line x1="350" y1="106" x2="458" y2="131" stroke="#1a1c1e" stroke-width="2" marker-end="url(#ar3)"/>
-        <text x="386" y="99" font-size="15">Error <tspan font-style="italic">e</tspan></text>
-      </g>
-    </svg></div>
-    <figcaption>The control point <i>p</i> lies 10 cm ahead of the wheel axle and tracks <i>p<sub>d</sub></i> along the dashed reference path.</figcaption>
-  </figure>
   <p>In code, we cap linear and angular speeds at 0.22 m/s and 1.0 rad/s, so exponential error decay holds while commands remain unsaturated. Because this law controls the offset point rather than the robot&rsquo;s heading directly, the robot naturally aligns behind the point when driving forward, whereas in reverse the motion becomes unstable; we back up under simple heading control instead.</p>
   </details>
 
