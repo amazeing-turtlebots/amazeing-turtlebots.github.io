@@ -61,7 +61,7 @@
   <p>Running it on real hardware adds a few headaches beyond the puzzle itself. The 2-inch (~5 cm) cubes sit below the LiDAR scan plane, so only the camera can see them, and walls or the other cube easily block its view. The corridors leave barely enough room to turn, and catching a small cube slightly off center spins it rather than sliding it straight. Pushing is also open loop because once a cube sits against the front of the robot, its tag is too close for the camera to read. To hit a 5 cm target tolerance, the robot also needs to know where it is within a few centimeters, and default Adaptive Monte Carlo Localization (AMCL) wasn't tuned for a maze this small.</p>
 
   <h3>Real-world applications</h3>
-  <p>Warehouse and hospital robots often move carts and bins by pushing instead of grabbing them, and a mobile robot without an arm sometimes has to nudge clutter out of its way. Our maze shrinks that problem down, except the robot also has to find the boxes first before it can decide what to push and in what order.</p>
+  <p>Pushing things instead of grabbing them (nonprehensile manipulation) comes up a lot in real robots. Warehouse and hospital robots often move carts and bins by pushing them, and a mobile robot without an arm sometimes has to nudge clutter out of its way. Our maze is a small version of that problem, with one extra catch: the robot has to find the cubes before it can decide what to push and in what order.</p>
 </section>
 
 <section id="design">
@@ -164,8 +164,9 @@
   </div>
 
   <h3>Engineering evaluation</h3>
-  <p>Small push errors mostly sort themselves out: if a cube stops short or slides into the next cell, the post-push check catches it and tops it up or replans, as long as the robot's estimate of the cube is right. The real weak spots are off-center pushes, reading tags up close, and a search that gives up once it runs out of cells it knows are empty.</p>
-  <p>The cardboard maze itself was the fragile part. The taped panels bend and shift a little between setups, which throws off how well AMCL matches the saved map. The robot is also slow: planning is instant, but the L5 run took almost four minutes, mostly spent on slow turns and waiting for AMCL and the camera.</p>
+  <p>For robustness, the design handles small push errors well. If a cube stops short or slides into the next cell, the check after every push catches it, and the robot tops it up or replans, as long as its estimate of the cube is right. The weak spots are off-center pushes, reading tags up close, and a search that gives up once it runs out of cells it knows are empty.</p>
+  <p>Durability was more about the maze than the robot. The taped cardboard panels bend and shift a little between setups, which throws off how well AMCL matches the saved map.</p>
+  <p>Efficiency is where we gave up the most. Planning is instant, but the L5 run took almost four minutes, mostly spent on slow turns and waiting for AMCL and the camera. Checking every push and turning slowly cost us time, but they're also what let the robot catch and fix its own mistakes.</p>
 </section>
 
 <section id="implementation">
@@ -180,7 +181,7 @@
     <img src="img/robot-and-cubes.jpg" alt="The lab TurtleBot3 Burger (Mango) inside the cardboard maze next to both 2-inch ArUco-tagged cubes, showing the front-mounted USB webcam, top LiDAR, and blue team label taped to the wall." width="800" height="540" loading="lazy" style="max-width:540px">
     <figcaption>Mango with both tagged cubes.</figcaption>
   </figure>
-  <p>Each cube is 2 inches on a side, short enough to pass under the camera, with the same ArUco tag on all four sides. We used tag 1 for the block and tag 5 for the obstacle.</p>
+  <p>Each cube is 2 inches on a side, short enough to pass under the camera, with the same ArUco tag on all four sides. We used tag 1 for the block and tag 5 for the obstacle, because the staff ArUco detector already expects 50 mm tags for those IDs.</p>
   <figure class="wide">
     <div class="pair">
       <div>
@@ -227,7 +228,7 @@
       <thead><tr><th scope="col">Part</th><th scope="col">Role</th><th scope="col">Source</th></tr></thead>
       <tbody>
         <tr><td>TurtleBot3 Burger</td><td>Mobile base; we used its drive, LiDAR, and USB camera.</td><td>Lab robot (stock)</td></tr>
-        <tr><td>Lab desktop (ROS 2 Humble)</td><td>Runs our code, the tag detector, AMCL, and RViz.</td><td>Lab computer</td></tr>
+        <tr><td>Lab desktop (ROS 2 Humble)</td><td>Runs our code, the tag detector, AMCL, and RViz.</td><td>Lab</td></tr>
         <tr><td>Cardboard panels</td><td>Maze walls (at least 25 cm tall) and floor.</td><td>Reused boxes (free)</td></tr>
         <tr><td>Blue painter's tape</td><td>Joins the cardboard panels and marks alignment lines on the floor.</td><td>Lab supplies</td></tr>
         <tr><td>Two 2-inch cubes</td><td>Target block and obstacle cube.</td><td>Built by our team</td></tr>
@@ -300,10 +301,10 @@
     </svg></div>
     <figcaption>Our ROS nodes and coordinate frames during a hardware run. The mission node is ours; the gray nodes came from the labs and ROS.</figcaption>
   </figure>
-  <p>During lab runs, one launch file starts the tag detector, the camera transform, AMCL, and the map server, and we start the mission node in a second terminal.</p>
+  <p>During lab runs, one launch file (<code>robot.launch.py</code>) starts the tag detector, AMCL, and the map server, and adds the camera to the TF tree with a static transform. We didn't need a custom URDF for that. Then we start the mission node in a second terminal and pick the layout with a parameter.</p>
 
   <h3 id="localization">Localization</h3>
-  <p>For localization, the robot runs AMCL against a Cartographer scan of the empty maze. Stock TurtleBot3 settings expect a big room, so in our tight maze the robot kept stopping off center while RViz claimed it was right on the mark. With limited time on the real robot, we ported Nav2's AMCL into Python so we could tune it offline on our map. In our simulated L1 runs, position error at the start of each move dropped from 10.6 cm with the stock settings to 1.5 cm with our settings and the half-pixel fix below. We didn't measure the real robot's position error afterward, but the big off-center drift in RViz went away.</p>
+  <p>For localization, the robot runs AMCL, a particle filter, against a Cartographer scan of the empty maze. Stock TurtleBot3 settings expect a big room, so in our tight maze the robot kept stopping off center while RViz claimed it was right on the mark. With limited time on the real robot, we ported Nav2's AMCL into Python so we could tune it offline on our map. In our simulated L1 runs, position error at the start of each move dropped from 10.6 cm with the stock settings to 1.5 cm with our settings and the half-pixel fix below. We didn't measure the real robot's position error afterward, but the big off-center drift in RViz went away.</p>
   <details class="more" open>
   <summary>Key AMCL parameters we changed</summary>
   <div class="table-wrap">
@@ -392,7 +393,7 @@
 
   <h3 id="planner">Push planner (A*)</h3>
   <p>A* searches over the joint grid state of the robot and whichever cubes are present. Driving into an empty cell costs 1, and pushing a cube one cell costs 3 (only allowed when the cell behind it is open) because pushes are slow and introduce most of our error. The heuristic is 3 times the block's Manhattan distance to the target. Since every push costs 3 and moves the block one cell, it never overestimates the remaining cost, so it is admissible and guarantees a minimum-cost plan.</p>
-  <p>Our mazes are tiny, so A* finds a plan almost instantly. The same search clears the obstacle first in L3, proves L4 unsolvable before touching the cube, and plans the walk out the exit in L5.</p>
+  <p>Our mazes are tiny, so A* finds a plan almost instantly. On mazes this small, plain Dijkstra (A* with no heuristic) would find the same plans; the heuristic just saves a little searching. The same search clears the obstacle first in L3, proves L4 unsolvable before touching the cube, and plans the walk out the exit in L5.</p>
 
   <figure class="wide player" id="player">
     <ul class="layouts" aria-label="Layout">
@@ -419,7 +420,7 @@
   </figure>
 
   <h3>Driving and pushing</h3>
-  <p>Forward driving and pushing reuse the Lab 8 point-offset controller, which steers a point 10 cm ahead of the wheels, and the robot drives slower while pushing. Each move starts from the latest AMCL pose and then runs on wheel odometry alone, so small AMCL jumps mid-move don't make the robot swerve.</p>
+  <p>Forward driving and pushing reuse the Lab 8 point-offset controller, which steers a point 10 cm ahead of the wheels. The robot drives more slowly while pushing. Each move starts from the latest AMCL pose and then runs on wheel odometry alone, so small AMCL jumps mid-move don't make the robot swerve.</p>
   <p>Right before a push, the robot stops to take one more look at the cube up close. It then steers through the cube's center toward the next cell, keeping the angle under 5&deg; so an angled hit doesn't spin the cube. Pushes aim 2 cm short of the target, since we can always push a little more but can never pull a cube back.</p>
   <p>We also had to guard turns and backups. Slowing in-place turns from 1.0 to 0.4 rad/s keeps the LiDAR scans from smearing, and each turn ends with a short pause so AMCL can catch up. If the robot is still pointed the wrong way, it moves a little away from the wall and tries again. When backing up after a push, it holds the corridor heading and stops if anything comes within 12 cm of its rear.</p>
   <details class="more">
@@ -579,6 +580,7 @@
 
   <h3 id="how-a-run-works">Walkthrough of our final L5 run</h3>
   <ol id="run-steps">
+    <li>We started the launch file and the mission node, and the robot kept sending its starting position until AMCL accepted it.</li>
     <li>It scanned from a few viewpoints and spotted the obstacle, which hid the block behind it.</li>
     <li>With no safe viewpoints left, the search fallback pushed the obstacle north out of the corridor.</li>
     <li>It backed up, confirmed the obstacle had moved, scanned again, and found the block.</li>
@@ -833,7 +835,7 @@
     <img src="img/map-filled.png" alt="Occupancy grid of the maze. Black pixels are walls from the Cartographer scan; red pixels are missing wall segments drawn back in from our maze layout." width="800" height="800" loading="lazy" style="max-width:420px;image-rendering:pixelated">
     <figcaption>The repaired map. Black pixels are from our Cartographer scan; red pixels are the wall pieces we drew back in.</figcaption>
   </figure>
-  <p>During the two-cube test, the robot kept stopping in cell corners while RViz said it was centered. That's what led us to retune AMCL, fix the half-pixel offset, slow the turns down, and add a pause after each turn. We slowed the turns partway through our last session, and two L3 attempts show the difference: the fast turn hit a wall, and the slow one didn't. Later that night, turns still sometimes clipped a wall or stopped short, and the robot drifted sideways when it backed up after an angled push, so we added a heading check after each turn and made backups hold the corridor heading. In two L5 attempts, the robot also scraped the cardboard and lost track of where it was.</p>
+  <p>During the two-cube test, the robot kept stopping in cell corners while RViz said it was centered. That's what led us to retune AMCL, fix the half-pixel offset, and slow down the turns, with a short pause after each one. The slower turns went in partway through our last session, and two L3 attempts show the difference: the fast turn hit a wall, and the slow one didn't. Later that night, turns still sometimes clipped a wall or stopped short, and the robot drifted sideways when it backed up after an angled push, so we added a heading check after each turn and made backups hold the corridor heading. In two L5 attempts, the robot also scraped the cardboard and lost track of where it was.</p>
   <details class="more">
   <summary>Turning in the same spot before and after we slowed the turns (videos)</summary>
   <figure class="wide" id="turn-fix">
@@ -914,10 +916,18 @@
 <section id="materials">
   <h2>Additional materials</h2>
   <h3>Code</h3>
-  <p><span class="todo">[Link to the public code repository, once we decide which one.]</span> Our ROS 2 package is in <code>src/maze_pusher/</code>. To run it on the robot, start <code>launch/robot.launch.py</code>, then run <code>ros2 run maze_pusher mission --ros-args -p layout:=L5</code>.</p>
+  <p><span class="todo">[Link to the public code repository, once we decide which one.]</span> Our ROS 2 package is in <code>src/maze_pusher/</code>. It has two launch files: <code>launch/robot.launch.py</code> for the real robot and <code>launch/sim.launch.py</code> for testing in ROS. To start a run, launch <code>robot.launch.py</code> and then run <code>ros2 run maze_pusher mission --ros-args -p layout:=L5</code>. We didn't write a URDF; the camera's position comes from a static transform in the launch file.</p>
+  <p>The main files we wrote:</p>
+  <ul>
+    <li><code>planner.py</code>: the A* push planner</li>
+    <li><code>box_estimator.py</code>: turns tag detections into cube positions</li>
+    <li><code>motion.py</code>: turning, driving, pushing, and backing up</li>
+    <li><code>mission.py</code>: the state machine that runs a whole mission</li>
+    <li><code>mission_node.py</code>: the ROS node that connects all of this to the robot</li>
+  </ul>
   <p>The simulation results come from <code>python3 sim/evaluate.py</code>, and the tests run with <code>pytest</code>.</p>
   <h3>Hardware</h3>
-  <p>The project has no CAD parts. The printable tags are in <code>hardware/aruco_tags</code> in the repository.</p>
+  <p>We didn't design any parts in CAD. The maze layout and sizes are in the <a href="#hardware">Hardware</a> section above, and the printable tags are in <code>hardware/aruco_tags</code> in the repository.</p>
   <h3>Data sheets</h3>
   <ul>
     <li><a href="https://emanual.robotis.com/docs/en/platform/turtlebot3/features/">TurtleBot3 Burger specifications</a> (ROBOTIS e-Manual)</li>
