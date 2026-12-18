@@ -659,9 +659,9 @@
         <tr><td>Dec 8, 8:02 pm</td><td data-label="Layout">L3</td><td data-label="Outcome">Outcome not recorded; the recording ends before the first push. With the slower turns, the robot turned without touching the walls in the cell where the 7:18 pm turn hit the wall (<a href="#turn-fix">video</a>).</td></tr>
         <tr><td>Dec 8, 9:06 pm</td><td data-label="Layout">L1</td><td data-label="Outcome">False completion. One off-center push left the block rotated and still outside the target cell, but the robot&rsquo;s estimate placed it inside the target cell, 6.5 cm from the center, so the mission reported done (<a href="#dec8-failures">video</a>).</td></tr>
         <tr><td>Dec 8, 9:18 pm</td><td data-label="Layout">L1</td><td data-label="Outcome">Completed with one top-up push (<a href="#l1-run">video</a>). We didn&rsquo;t measure the final offset.</td></tr>
-        <tr><td>Dec 8, 11:19 pm</td><td data-label="Layout">L5</td><td data-label="Outcome">Failed. After clearing the obstacle, the robot met the block off center, and the block slid sideways until it rested against the corridor wall. Returning to the block, the robot pressed against the same wall, rotated about 135&deg; in place against it, and stopped; the recording ends as a team member reaches in (<a href="#dec8-l5">video</a>).</td></tr>
+        <tr><td>Dec 8, 11:19 pm</td><td data-label="Layout">L5</td><td data-label="Outcome">Failed. After clearing the obstacle, the robot met the block off center, and the block slid sideways until it rested against the corridor wall. Returning to the block, the robot pressed against the same wall, rotated about 135&deg; in place against it, and stopped; the recording ends as a team member reaches in (videos: <a href="#dec8-l5-clear">obstacle cleared</a>, <a href="#dec8-l5">failure</a>).</td></tr>
         <tr><td>Dec 8, 11:27 pm</td><td data-label="Layout">L5</td><td data-label="Outcome">Failed. The obstacle slid off the robot&rsquo;s front corner during the fallback push. The robot then drove north into the obstacle&rsquo;s new cell, pinned it against the north wall, and stayed stuck there.</td></tr>
-        <tr><td>Dec 8, 11:33 pm</td><td data-label="Layout">L5</td><td data-label="Outcome">Block delivered, mission unfinished. On the first push, the block slid off the robot&rsquo;s front corner; a second push delivered it to the target cell, roughly 5 cm east of center. The robot then didn&rsquo;t detect the block again, searched into the dead-end west cells, and stopped there.</td></tr>
+        <tr><td>Dec 8, 11:33 pm</td><td data-label="Layout">L5</td><td data-label="Outcome">Block delivered, mission unfinished. On the first push, the block slid off the robot&rsquo;s front corner; a second push delivered it to the target cell, roughly 5 cm east of center. The robot then didn&rsquo;t detect the block again, searched into the dead-end west cells, and stopped there (<a href="#dec8-recovery">video</a>).</td></tr>
         <tr><td>Dec 9, 1:01 am</td><td data-label="Layout">L5</td><td data-label="Outcome">Completed with the final code in one continuous 3 min 47 s take from start to exit, with one top-up push.</td></tr>
       </tbody>
     </table>
@@ -709,6 +709,17 @@
       <div><img src="img/drift-real-1207.jpg" alt="The real TurtleBot pressed against the end of a cardboard wall, with a cube on the white strip beside it." loading="lazy" width="1280" height="720"><p>The robot a few seconds later, still against the wall.</p></div>
     </div>
     <figcaption>We recorded the screen and then the robot to compare the AMCL estimate with the true pose.</figcaption>
+  </figure>
+  </details>
+  <details class="more">
+  <summary>Push recovery and obstacle clearing from December 8 (videos)</summary>
+  <figure class="wide" id="dec8-recovery">
+    <video src="media/dec8-l5-recovery.mp4" poster="img/dec8-l5-recovery-poster.jpg" width="1280" height="720" controls preload="none" playsinline muted></video>
+    <figcaption>L5 at 11:33 pm, north up, real time through the second push and 4&times; speed after it. The first push catches the block on the robot&rsquo;s front-left corner, and the block slides east off the strip. The robot backs up, measures where the block actually stopped, and pushes it again from there into the target cell, where it ends roughly 5 cm east of center. The robot then doesn&rsquo;t detect the block again and drives into the dead-end west cells, so this mission never finished.</figcaption>
+  </figure>
+  <figure class="wide" id="dec8-l5-clear">
+    <video src="media/dec8-l5-clear.mp4" poster="img/dec8-l5-clear-poster.jpg" width="1280" height="720" controls preload="none" playsinline muted></video>
+    <figcaption>L5 at 11:19 pm, the first 1 min 51 s at 4&times; speed, filmed from the east side (north is to the right). The robot searches the south and east cells, scanning for a while with its front against a short wall stub, then moves into the middle corridor and pushes the obstacle north out of the way. The obstacle slides off the robot&rsquo;s corner but ends up clear of the corridor. The rest of this run is under failed attempts below.</figcaption>
   </figure>
   </details>
   <details class="more">
@@ -836,7 +847,7 @@
         <tr><td>No cube positions given</td><td><span class="status status-partial">Partial</span></td><td>The robot found both cubes on its own in L5, though in the placement sweep above the search stopped short on 33 of 64 layouts.</td></tr>
         <tr><td>No collisions</td><td><span class="status status-missed">Missed</span></td><td>Reversed into an unmapped wall on December 5, before we repaired the map, and wedged into a wall corner on December 7, before we retuned AMCL. On December 8, a fast turn knocked two wall panels out of place before we slowed the turns. Later that night, turns still occasionally clipped walls, and in one L5 attempt the robot pressed against a corridor wall as it returned to the block. (In L5, the fallback pushes the obstacle into an unobserved cell while the robot itself enters the obstacle&rsquo;s observed cell.)</td></tr>
         <tr><td>Detect unsolvable layouts</td><td><span class="status status-partial">Partial</span></td><td>Not tested on the real robot. In simulation, L4 passed 10 of 10 runs through 2&times; noise, and the placement sweep caught 23 of 49 unsolvable cases before the search gave up.</td></tr>
-        <tr><td>Recover from push errors</td><td><span class="status status-partial">Partial</span></td><td>Caught and topped up a short push in the completed L1 and L5 runs, and in the 11:33 pm attempt on December 8 delivered the block with a second push after the block slid off the robot on the first. It missed one short push (the 9:06 pm attempt on December 8) because its own estimate of the block was wrong. Baseline simulated runs averaged about one top-up or replan each and all passed.</td></tr>
+        <tr><td>Recover from push errors</td><td><span class="status status-partial">Partial</span></td><td>Caught and topped up a short push in the completed L1 and L5 runs, and in the <a href="#dec8-recovery">11:33 pm attempt</a> on December 8 delivered the block with a second push after the block slid off the robot on the first. It missed one short push (the 9:06 pm attempt on December 8) because its own estimate of the block was wrong. Baseline simulated runs averaged about one top-up or replan each and all passed.</td></tr>
         <tr><td>Testable without the robot</td><td><span class="status status-met">Met</span></td><td>The same Python mission code runs on the robot, in simulation, and in our automated test suite.</td></tr>
         <tr><td>Tested on hardware</td><td><span class="status status-partial">Partial</span></td><td>We recorded eight attempts across L1, L3, and L5 in the final session (two finished correctly) and the two-cube test on December 7, plus an unrecorded L3 run on December 5. Robot time ran out before we could run five measured trials per layout.</td></tr>
       </tbody>
@@ -959,7 +970,7 @@
     <li><a href="media/uncut-l5-overhead.mp4">Uncut L5 overhead video</a></li>
     <li><a href="media/uncut-l5-rviz.mp4">Lab monitor during the L5 run</a></li>
     <li><a href="media/wallhit-1207.mp4">December 7 two-cube test</a> and <a href="media/l1-full.mp4">complete L1 run</a></li>
-    <li>December 8 clips: <a href="media/dec8-turn-before.mp4">fast turn</a> and <a href="media/dec8-turn-after.mp4">slowed turn</a>, <a href="media/dec8-l1-false-done.mp4">L1 false completion</a>, <a href="media/dec8-l5-wall.mp4">L5 wall contact</a>, and <a href="media/l1-rviz-sync.mp4">L1 run with RViz</a></li>
+    <li>December 8 clips: <a href="media/dec8-turn-before.mp4">fast turn</a> and <a href="media/dec8-turn-after.mp4">slowed turn</a>, <a href="media/dec8-l1-false-done.mp4">L1 false completion</a>, <a href="media/l1-rviz-sync.mp4">L1 run with RViz</a>, L5 at 11:19 pm (<a href="media/dec8-l5-clear.mp4">obstacle cleared</a> and <a href="media/dec8-l5-wall.mp4">wall contact</a>), and <a href="media/dec8-l5-recovery.mp4">L5 push recovery at 11:33 pm</a></li>
     <li>Simulator runs: <a href="media/sim-L1.mp4">L1</a>, <a href="media/sim-L3.mp4">L3</a>, <a href="media/sim-L4.mp4">L4</a>, and <a href="media/sim-L5.mp4">L5</a></li>
     <li><a href="https://docs.google.com/presentation/d/1WVkJAGH2-Vx5oWyAOa0n5V1164b8OEdyVz1Oxuh6u50/edit?usp=sharing">Final presentation slides</a> (Google Slides)</li>
   </ul>
