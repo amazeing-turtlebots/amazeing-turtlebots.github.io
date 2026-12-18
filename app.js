@@ -112,7 +112,7 @@
     el("line", { x1: kx(0), y1: y, x2: kx(N), y2: y, stroke: "var(--graphite)", "stroke-width": 1.5 }, g);
     [kx(0), kx(N)].forEach((x) => el("line", { x1: x, y1: y - 7, x2: x, y2: y + 7, stroke: "var(--graphite)", "stroke-width": 1.5 }, g));
     const t = el("text", { x: W / 2, y: y + 30, "text-anchor": "middle", "font-family": "var(--plain)", "font-size": 17, fill: "var(--ink)" }, g);
-    t.textContent = "4 cells × 16 in (40.6 cm) = 64 in (1.63 m)";
+    t.textContent = "4 cells × 16 in = 64 in (about 1.6 m)";
   });
 
   // Shared with sim.js, so the simulator draws the same maze.
